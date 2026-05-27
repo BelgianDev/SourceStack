@@ -8,7 +8,6 @@
 #include <M5Unified.h>
 #include "peripheral/Sensor.h"
 
-
 class DHT11Sensor : public Sensor {
 public:
     String name() override;
