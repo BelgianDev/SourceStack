@@ -5,6 +5,7 @@
 #include "MQTTManager.h"
 
 #include <MQTT.h>
+#include <ArduinoJson.h>
 
 #include "M5Unified.hpp"
 #include "SystemCore.h"
@@ -14,9 +15,25 @@
 // Injected at build time
 #define MQTT_ADDRESS MQTT_ADDRESS_BUILD
 #define MQTT_PORT MQTT_PORT_BUILD
+#define MQTT_TOPIC MQTT_TOPIC_BUILD
 
 MQTTManager::MQTTManager(WiFiClient netClient) {
     this->netClient = netClient;
+}
+
+String encode(SensorData data) {
+    JsonDocument document;
+
+    document["humidity"] = data.humidity;
+    document["temperatureDHT11"] = data.temperatureDHT11;
+    document["temperatureNTC"] = data.temperatureNTC;
+    document["light"] = data.light;
+    document["CO2"] = data.CO2Presence;
+
+    String json;
+    serializeJson(document, json);
+
+    return json;
 }
 
 bool MQTTManager::init() {
@@ -60,3 +77,10 @@ bool MQTTManager::connect() {
 bool MQTTManager::connected() {
     return this->mqttClient.connected();
 }
+
+void MQTTManager::publish(SensorData data) {
+    String json = encode(data);
+    this->mqttClient.publish(MQTT_TOPIC, json);
+}
+
+

@@ -1,4 +1,3 @@
-#include <M5Unified.h>
 #include <FastLED.h>
 
 #include "SystemCore.h"
@@ -29,7 +28,7 @@ void setup() {
     M5.begin();
     M5.Lcd.setTextSize(1);
 
-    FastLED.addLeds<WS2812, 21>(leds, NUM_LEDS);
+    FastLED.addLeds<NEOPIXEL, 21>(leds, NUM_LEDS);
 
     SystemCore::serviceLog("Initializing core systems");
     SystemCore::serviceLogStatus(true);
@@ -55,12 +54,12 @@ void setup() {
 }
 
 void loop() {
-    leds[0] = CRGB::Red; FastLED.show(); delay(500);
-    leds[0] = CRGB::Blue; FastLED.show(); delay(500);
-    /*delay(5000);
+    delay(5000);
+    SensorData data{};
 
-    if (!WiFiManager::update()) {
-        SystemCore::warnLog("No network connection, skipping MQTT update!");
-        return;
-    }*/
+    for (Sensor* sensor : sensors) {
+        sensor->pull(data);
+    }
+
+    mqttManager.publish(data);
 }
