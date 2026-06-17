@@ -8,6 +8,8 @@
 #include "peripheral/sensor/MQ7Sensor.h"
 #include "peripheral/sensor/NTCSensor.h"
 
+#define UPDATE_SECONDS 5
+
 MQTTManager mqttManager = MQTTManager(WiFiManager::client());
 
 DHT11Sensor dht;
@@ -21,14 +23,20 @@ Sensor* sensors[] = {
 
 bool readSensorFlag = false;
 
-#define NUM_LEDS 7
-CRGB leds[NUM_LEDS];
+hw_timer_t *timer = nullptr;
+
+void IRAM_ATTR onTimerInterrupt() {
+    readSensorFlag = true;
+}
 
 void setup() {
     M5.begin();
+    M5.Speaker.begin();
     M5.Lcd.setTextSize(1);
 
-    FastLED.addLeds<NEOPIXEL, 21>(leds, NUM_LEDS);
+    timer = timerBegin(0, 80, true);
+    timerAttachInterrupt(timer, &onTimerInterrupt, true);
+    timerAlarmWrite(timer, UPDATE_SECONDS * 1000000, true);
 
     SystemCore::serviceLog("Initializing core systems");
     SystemCore::serviceLogStatus(true);
@@ -43,18 +51,26 @@ void setup() {
             allSensorsSuccess = false;
     }
 
-    /*
     if (!allSensorsSuccess) {
         SystemCore::warnLog("Failed to initialize all sensors!");
-        SystemCore::halt(); // Will never return
-    }*/
+        SystemCore::halt(); // Le code bloque ici
+    }
+    
 
     WiFiManager::init();
     mqttManager.init();
+
+    timerAlarmEnable(timer); // On active l'interruption
 }
 
 void loop() {
-    delay(5000);
+    WiFiManager::update();
+    mqttManager.update();
+
+    if (!readSensorFlag && mqttManager.connected())
+        return;
+
+    readSensorFlag = false;
     SensorData data{};
 
     for (Sensor* sensor : sensors) {
@@ -62,4 +78,8 @@ void loop() {
     }
 
     mqttManager.publish(data);
+    if (data.CO2Presence > 900)
+        M5.Speaker.tone(1000, LONG_MAX);
+    else
+        M5.Speaker.stop();
 }

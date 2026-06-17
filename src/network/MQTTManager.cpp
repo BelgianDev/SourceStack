@@ -11,11 +11,14 @@
 #include "SystemCore.h"
 
 #define MAX_ATTEMPTS 10
+#define CHECK_DELAY 1000
 
 // Injected at build time
 #define MQTT_ADDRESS MQTT_ADDRESS_BUILD
 #define MQTT_PORT MQTT_PORT_BUILD
 #define MQTT_TOPIC MQTT_TOPIC_BUILD
+
+unsigned long lastConnectionCheck = 0;
 
 MQTTManager::MQTTManager(WiFiClient netClient) {
     this->netClient = netClient;
@@ -44,6 +47,12 @@ bool MQTTManager::init() {
 }
 
 bool MQTTManager::update() {
+    this->mqttClient.loop();
+
+    if (millis() - lastConnectionCheck < CHECK_DELAY)
+        return true;
+
+    lastConnectionCheck = millis();
     if (this->mqttClient.connected())
         return true;
 
@@ -63,7 +72,7 @@ bool MQTTManager::connect() {
     M5.Lcd.printf("Connecting to MQTT Server %s:%d...", MQTT_ADDRESS, MQTT_PORT);
 
     int attempt = 0;
-    while (this->mqttClient.connected() && attempt < MAX_ATTEMPTS) {
+    while (!this->mqttClient.connected() && attempt < MAX_ATTEMPTS) {
         delay(1000);
         attempt++;
         M5.Lcd.print(".");
